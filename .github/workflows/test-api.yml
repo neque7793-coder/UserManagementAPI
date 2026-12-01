@@ -1,0 +1,65 @@
+name: Test User Management API
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Restore dependencies
+        run: dotnet restore
+
+      - name: Build API
+        run: dotnet build --no-restore
+
+      - name: Test CRUD and validation
+        run: |
+          dotnet run --no-build --urls http://localhost:5000 > api.log 2>&1 &
+          PID=$!
+          trap 'kill "$PID" || true; cat api.log' EXIT
+
+          curl -fsS --retry 30 --retry-connrefused --retry-delay 1 http://localhost:5000/users
+
+          BASE=http://localhost:5000/users
+
+          echo "Testing POST"
+          curl -fsS -X POST "$BASE" \
+            -H "Content-Type: application/json" \
+            -d '{"name":"Juan Perez","email":"juan@example.com","age":25}' \
+            | jq -e '.id == 1 and .age == 25'
+
+          echo "Testing GET"
+          curl -fsS "$BASE/1" | jq -e '.age == 25'
+
+          echo "Testing PUT"
+          curl -fsS -X PUT "$BASE/1" \
+            -H "Content-Type: application/json" \
+            -d '{"name":"Juan Perez","email":"juan@example.com","age":30}' \
+            | jq -e '.age == 30'
+
+          echo "Testing DELETE"
+          STATUS=$(curl -sS -o /dev/null -w "%{http_code}" \
+            -X DELETE "$BASE/1")
+          test "$STATUS" = "204"
+
+          curl -fsS "$BASE" | jq -e 'length == 0'
+
+          echo "Testing invalid data"
+          STATUS=$(curl -sS -o /dev/null -w "%{http_code}" \
+            -X POST "$BASE" \
+            -H "Content-Type: application/json" \
+            -d '{"name":"","email":"incorrecto","age":-5}')
+          test "$STATUS" = "400"
+
+          echo "All tests passed successfully!"
