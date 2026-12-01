@@ -1,0 +1,29 @@
+@base = http://localhost:5000
+GET {{base}}/users
+
+### Create (201)
+POST {{base}}/users
+Content-Type: application/json
+
+{"name":"Ana","age":25,"email":"ana@example.com"}
+
+### Read (200)
+GET {{base}}/users/1
+
+### Update (200)
+PUT {{base}}/users/1
+Content-Type: application/json
+
+{"name":"Ana","age":26,"email":"ana@example.com"}
+
+### Invalid input (400)
+POST {{base}}/users
+Content-Type: application/json
+
+{"name":"","age":-1,"email":"invalid"}
+
+### Delete (204)
+DELETE {{base}}/users/1
+
+### Missing user (404)
+GET {{base}}/users/1
